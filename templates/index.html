@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎬 CineMatch — TMDB Movie Recommender</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{--red:#E50914;--gold:#F5C518;--bg:#0A0A0A;--surface:#141414;--surface2:#1E1E1E;--border:#2A2A2A;--text:#F0F0F0;--muted:#888;--green:#06D6A0;--blue:#00B4D8;--purple:#8338EC;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+
+  header{background:rgba(0,0,0,0.95);padding:0 2rem;position:sticky;top:0;z-index:100;border-bottom:1px solid var(--border);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;height:64px;}
+  .logo{font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:3px;color:var(--red);text-shadow:0 0 30px rgba(229,9,20,0.5);}
+  .logo span{color:var(--text);}
+  .nav-tabs{display:flex;gap:0.2rem;background:var(--surface2);border-radius:10px;padding:4px;flex-wrap:wrap;}
+  .nav-tab{padding:6px 14px;border-radius:8px;border:none;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:0.8rem;font-weight:500;cursor:pointer;transition:all 0.2s;}
+  .nav-tab.active{background:var(--red);color:white;}
+  .nav-tab:hover:not(.active){color:var(--text);}
+
+  .hero{background:radial-gradient(ellipse 80% 50% at 50% -10%,rgba(229,9,20,0.15),transparent);padding:3rem 2rem 2rem;text-align:center;}
+  .hero h1{font-family:'Bebas Neue',sans-serif;font-size:clamp(3rem,8vw,6rem);letter-spacing:4px;line-height:1;margin-bottom:0.5rem;}
+  .hero h1 em{color:var(--red);font-style:normal;}
+  .hero p{color:var(--muted);font-size:1.05rem;margin-bottom:2rem;}
+
+  .stats-bar{display:flex;justify-content:center;gap:1.5rem;margin-bottom:2rem;flex-wrap:wrap;}
+  .stat{text-align:center;padding:0.75rem 1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:12px;}
+  .stat-val{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);line-height:1;}
+  .stat-label{font-size:0.75rem;color:var(--muted);margin-top:2px;}
+
+  main{padding:1.5rem 2rem 4rem;max-width:1400px;margin:0 auto;}
+  .panel{display:none;}
+  .panel.active{display:block;animation:fadeUp 0.3s ease;}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+
+  .search-box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;margin-bottom:2rem;}
+  .search-box h2{font-family:'Bebas Neue',sans-serif;font-size:1.6rem;letter-spacing:2px;margin-bottom:0.4rem;color:var(--gold);}
+  .search-box p{color:var(--muted);font-size:0.85rem;margin-bottom:1rem;}
+  .input-row{display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;}
+  .input-group{display:flex;flex-direction:column;gap:6px;flex:1;min-width:200px;position:relative;}
+  .input-group label{font-size:0.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+
+  select,input[type=text]{background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 14px;font-family:'DM Sans',sans-serif;font-size:0.95rem;outline:none;transition:border-color 0.2s;width:100%;}
+  select:focus,input[type=text]:focus{border-color:var(--red);}
+  select option{background:#1a1a1a;}
+
+  .autocomplete-list{position:absolute;top:100%;left:0;right:0;background:var(--surface2);border:1px solid var(--border);border-radius:10px;z-index:50;max-height:220px;overflow-y:auto;margin-top:4px;display:none;}
+  .autocomplete-list.show{display:block;}
+  .ac-item{padding:10px 14px;cursor:pointer;font-size:0.9rem;border-bottom:1px solid var(--border);}
+  .ac-item:last-child{border-bottom:none;}
+  .ac-item:hover{background:var(--surface);color:var(--gold);}
+
+  .btn{padding:10px 24px;border-radius:10px;border:none;font-family:'DM Sans',sans-serif;font-weight:600;font-size:0.95rem;cursor:pointer;transition:all 0.2s;white-space:nowrap;}
+  .btn-red{background:var(--red);color:white;}
+  .btn-red:hover{background:#ff1a27;box-shadow:0 0 20px rgba(229,9,20,0.4);}
+  .btn-outline{background:transparent;border:1px solid var(--border);color:var(--muted);}
+  .btn-outline.active-btn,.btn-outline:hover{border-color:var(--gold);color:var(--gold);}
+
+  .results-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+  .results-header h3{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;}
+  .results-count{background:var(--red);color:white;padding:2px 10px;border-radius:20px;font-size:0.8rem;font-weight:600;}
+
+  .cards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1.25rem;}
+  .movie-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.25rem;transition:all 0.25s;position:relative;overflow:hidden;cursor:pointer;}
+  .movie-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red),var(--gold));opacity:0;transition:opacity 0.25s;}
+  .movie-card:hover{border-color:#444;transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,0,0,0.5);}
+  .movie-card:hover::before{opacity:1;}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.75rem;}
+  .card-title{font-weight:600;font-size:1rem;line-height:1.3;flex:1;padding-right:0.5rem;}
+  .card-year{font-size:0.8rem;color:var(--muted);white-space:nowrap;}
+  .card-badges{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:0.75rem;}
+  .badge{background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:2px 8px;font-size:0.72rem;color:var(--muted);}
+  .card-overview{font-size:0.82rem;color:var(--muted);line-height:1.5;margin-bottom:0.75rem;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .card-bottom{display:flex;justify-content:space-between;align-items:center;}
+  .imdb-rating{display:flex;align-items:center;gap:5px;background:var(--surface2);padding:4px 10px;border-radius:8px;}
+  .imdb-star{color:var(--gold);}
+  .imdb-val{font-weight:600;font-size:0.9rem;}
+  .score-pill{font-size:0.75rem;padding:4px 10px;border-radius:8px;font-weight:600;}
+  .score-sim{background:rgba(0,180,216,0.15);color:var(--blue);border:1px solid rgba(0,180,216,0.3);}
+  .score-cf{background:rgba(6,214,160,0.15);color:var(--green);border:1px solid rgba(6,214,160,0.3);}
+  .score-hyb{background:rgba(229,9,20,0.15);color:var(--red);border:1px solid rgba(229,9,20,0.3);}
+  .score-pop{background:rgba(255,183,3,0.15);color:var(--gold);border:1px solid rgba(255,183,3,0.3);}
+
+  /* ── BROWSE ── */
+  .movies-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:0.75rem;}
+  .mini-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1rem;cursor:pointer;transition:all 0.2s;}
+  .mini-card:hover{border-color:var(--red);background:var(--surface2);}
+  .mini-card-title{font-weight:600;font-size:0.9rem;margin-bottom:0.4rem;}
+  .mini-card-meta{font-size:0.75rem;color:var(--muted);}
+  .mini-rating{color:var(--gold);font-weight:600;}
+
+  /* ── TRENDING ── */
+  .trend-tabs{display:flex;gap:0.5rem;margin-bottom:1.5rem;}
+  .trend-tab{padding:8px 20px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:0.85rem;font-weight:500;cursor:pointer;transition:all 0.2s;}
+  .trend-tab.active{background:var(--gold);color:#000;border-color:var(--gold);font-weight:700;}
+
+  /* ── CHARTS ── */
+  .charts-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:1.5rem;margin-bottom:2rem;}
+  .chart-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:1.5rem;}
+  .chart-card h3{font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:2px;color:var(--gold);margin-bottom:1rem;}
+  .chart-wrap{position:relative;height:260px;}
+
+  /* ── EVALUATION ── */
+  .eval-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;margin-bottom:2rem;}
+  .eval-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:1.25rem;text-align:center;}
+  .eval-val{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;line-height:1;margin-bottom:0.25rem;}
+  .eval-label{font-size:0.8rem;color:var(--muted);}
+  .eval-sub{font-size:0.72rem;color:var(--muted);margin-top:4px;}
+
+  .precision-table{width:100%;border-collapse:collapse;font-size:0.85rem;}
+  .precision-table th{background:var(--surface2);padding:10px 14px;text-align:left;font-weight:600;color:var(--muted);font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;}
+  .precision-table td{padding:10px 14px;border-bottom:1px solid var(--border);}
+  .precision-table tr:last-child td{border-bottom:none;}
+  .precision-table tr:hover td{background:var(--surface2);}
+
+  .progress-bar{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden;margin-top:6px;}
+  .progress-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--red),var(--gold));transition:width 1s ease;}
+
+  .section-title{font-family:'Bebas Neue',sans-serif;font-size:1.4rem;letter-spacing:2px;color:var(--text);margin-bottom:1rem;padding-bottom:0.5rem;border-bottom:1px solid var(--border);}
+
+  /* ── LOADER / EMPTY ── */
+  .loader{display:none;text-align:center;padding:3rem;color:var(--muted);}
+  .loader.show{display:block;}
+  .spinner{width:40px;height:40px;border:3px solid var(--border);border-top-color:var(--red);border-radius:50%;animation:spin 0.8s linear infinite;margin:0 auto 1rem;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .empty-state{text-align:center;padding:4rem;color:var(--muted);display:none;}
+  .empty-state.show{display:block;}
+  .empty-icon{font-size:3rem;margin-bottom:1rem;}
+
+  .toast{position:fixed;bottom:2rem;right:2rem;background:var(--surface2);border:1px solid var(--border);border-left:3px solid var(--red);padding:1rem 1.5rem;border-radius:12px;font-size:0.9rem;transform:translateX(200%);transition:transform 0.3s ease;z-index:999;}
+  .toast.show{transform:translateX(0);}
+
+  @media(max-width:700px){
+    header{padding:0 1rem;flex-wrap:wrap;height:auto;gap:0.5rem;padding:0.5rem 1rem;}
+    .charts-grid{grid-template-columns:1fr;}
+    main{padding:1rem 1rem 3rem;}
+    .hero{padding:2rem 1rem 1.5rem;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Cine<span>Match</span></div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" onclick="switchTab('content')">🎬 Content</button>
+    <button class="nav-tab" onclick="switchTab('collab')">👥 Collab</button>
+    <button class="nav-tab" onclick="switchTab('hybrid')">🔀 Hybrid</button>
+    <button class="nav-tab" onclick="switchTab('browse')">🗂 Browse</button>
+    <button class="nav-tab" onclick="switchTab('trending')">🔥 Trending</button>
+    <button class="nav-tab" onclick="switchTab('analysis')">📊 Analysis</button>
+    <button class="nav-tab" onclick="switchTab('evaluation')">🎯 Evaluation</button>
+  </div>
+</header>
+
+<div class="hero">
+  <h1>Find Your Next<br><em>Favourite</em> Film</h1>
+  <p>Powered by TMDB Dataset · Content-Based & Collaborative Filtering</p>
+  <div class="stats-bar">
+    <div class="stat"><div class="stat-val">{{ stats.total_movies }}</div><div class="stat-label">Movies</div></div>
+    <div class="stat"><div class="stat-val">{{ stats.total_users }}</div><div class="stat-label">Users</div></div>
+    <div class="stat"><div class="stat-val">{{ stats.avg_rating }}</div><div class="stat-label">Avg Rating</div></div>
+    <div class="stat"><div class="stat-val" style="font-size:0.85rem;padding-top:8px;">{{ stats.top_movie[:14] }}…</div><div class="stat-label">Top Rated</div></div>
+  </div>
+</div>
+
+<main>
+
+<!-- ── CONTENT ── -->
+<div class="panel active" id="panel-content">
+  <div class="search-box">
+    <h2>📽 Content-Based Filtering</h2>
+    <p>Find similar movies based on genre, cast and story</p>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Search Movie</label>
+        <input type="text" id="cb-input" placeholder="Type a movie name..." autocomplete="off" oninput="autocomplete(this,'cb-ac','cb-val')">
+        <input type="hidden" id="cb-val">
+        <div class="autocomplete-list" id="cb-ac"></div>
+      </div>
+      <button class="btn btn-red" onclick="getContentRecs()">🔍 Get Recommendations</button>
+    </div>
+  </div>
+  <div class="loader" id="loader-content"><div class="spinner"></div>Finding recommendations...</div>
+  <div class="empty-state" id="empty-content"><div class="empty-icon">🎬</div><p>Search a movie above and click Get Recommendations!</p></div>
+  <div id="results-content"></div>
+</div>
+
+<!-- ── COLLAB ── -->
+<div class="panel" id="panel-collab">
+  <div class="search-box">
+    <h2>👥 Collaborative Filtering</h2>
+    <p>Movies recommended based on similar users' taste</p>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Select User</label>
+        <select id="cf-user">
+          {% for u in users %}<option value="{{ u }}">{{ u }}</option>{% endfor %}
+        </select>
+      </div>
+      <button class="btn btn-red" onclick="getCollabRecs()">🔍 Get Recommendations</button>
+    </div>
+  </div>
+  <div class="loader" id="loader-collab"><div class="spinner"></div>Finding recommendations...</div>
+  <div class="empty-state" id="empty-collab"><div class="empty-icon">👥</div><p>Select a user and click Get Recommendations!</p></div>
+  <div id="results-collab"></div>
+</div>
+
+<!-- ── HYBRID ── -->
+<div class="panel" id="panel-hybrid">
+  <div class="search-box">
+    <h2>🔀 Hybrid Recommender</h2>
+    <p>Best of both worlds — Content + Collaborative combined!</p>
+    <div class="input-row">
+      <div class="input-group">
+        <label>User</label>
+        <select id="hyb-user">
+          {% for u in users %}<option value="{{ u }}">{{ u }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Favourite Movie</label>
+        <input type="text" id="hyb-input" placeholder="Type a movie name..." autocomplete="off" oninput="autocomplete(this,'hyb-ac','hyb-val')">
+        <input type="hidden" id="hyb-val">
+        <div class="autocomplete-list" id="hyb-ac"></div>
+      </div>
+      <button class="btn btn-red" onclick="getHybridRecs()">🔀 Get Recommendations</button>
+    </div>
+  </div>
+  <div class="loader" id="loader-hybrid"><div class="spinner"></div>Finding recommendations...</div>
+  <div class="empty-state" id="empty-hybrid"><div class="empty-icon">🔀</div><p>Select a user and a movie!</p></div>
+  <div id="results-hybrid"></div>
+</div>
+
+<!-- ── BROWSE ── -->
+<div class="panel" id="panel-browse">
+  <div class="search-box">
+    <h2>🗂 Browse All Movies</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>Search</label>
+        <input type="text" id="browse-search" placeholder="Type a movie name..." oninput="filterMovies()">
+      </div>
+      <div class="input-group" style="max-width:180px;">
+        <label>Genre</label>
+        <select id="browse-genre" onchange="filterMovies()">
+          <option value="">All Genres</option>
+          <option value="Action">💥 Action</option>
+          <option value="Drama">🎭 Drama</option>
+          <option value="Comedy">😂 Comedy</option>
+          <option value="Thriller">😱 Thriller</option>
+          <option value="Science Fiction">🚀 Sci-Fi</option>
+          <option value="Romance">❤️ Romance</option>
+          <option value="Horror">👻 Horror</option>
+          <option value="Animation">✨ Animation</option>
+          <option value="Crime">🔫 Crime</option>
+          <option value="Adventure">🗺️ Adventure</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="movies-grid" id="browse-grid">
+    {% for m in movies %}
+    <div class="mini-card" data-title="{{ m.title }}" data-genres="{{ m.genres }}" onclick="quickRecommend('{{ m.title|replace("'","\\'")|replace('"','\\"') }}')">
+      <div class="mini-card-title">{{ m.title }}</div>
+      <div class="mini-card-meta">{{ m.year }} &nbsp;·&nbsp; <span class="mini-rating">⭐ {{ m.rating }}</span></div>
+      <div style="margin-top:6px;font-size:0.72rem;color:var(--muted);">{{ m.genres[:40] }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- ── TRENDING ── -->
+<div class="panel" id="panel-trending">
+  <div class="search-box" style="margin-bottom:1.5rem;">
+    <h2>🔥 Trending Movies</h2>
+    <p>Most popular, top rated and recent movies from TMDB dataset</p>
+  </div>
+  <div class="trend-tabs">
+    <button class="trend-tab active" onclick="showTrend('popular')">🔥 Most Popular</button>
+    <button class="trend-tab" onclick="showTrend('top_rated')">⭐ Top Rated</button>
+    <button class="trend-tab" onclick="showTrend('recent')">🆕 Recent Hits</button>
+  </div>
+  <div class="loader" id="loader-trending"><div class="spinner"></div>Loading trending movies...</div>
+  <div id="results-trending"></div>
+</div>
+
+<!-- ── ANALYSIS ── -->
+<div class="panel" id="panel-analysis">
+  <div class="search-box" style="margin-bottom:1.5rem;">
+    <h2>📊 Data Analysis</h2>
+    <p>Visual exploration of the TMDB 5000 movies dataset</p>
+  </div>
+  <div class="loader" id="loader-analysis"><div class="spinner"></div>Loading charts...</div>
+  <div id="analysis-content" style="display:none;">
+    <div class="charts-grid">
+      <div class="chart-card"><h3>⭐ Rating Distribution</h3><div class="chart-wrap"><canvas id="chart-rating"></canvas></div></div>
+      <div class="chart-card"><h3>🎭 Genre Popularity</h3><div class="chart-wrap"><canvas id="chart-genre"></canvas></div></div>
+      <div class="chart-card"><h3>📅 Movies Per Year</h3><div class="chart-wrap"><canvas id="chart-year"></canvas></div></div>
+      <div class="chart-card"><h3>⭐ Avg Rating Per Genre</h3><div class="chart-wrap"><canvas id="chart-genre-rating"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── EVALUATION ── -->
+<div class="panel" id="panel-evaluation">
+  <div class="search-box" style="margin-bottom:1.5rem;">
+    <h2>🎯 Model Evaluation</h2>
+    <p>Performance metrics for Content-Based and Collaborative Filtering models</p>
+  </div>
+  <div class="loader" id="loader-evaluation"><div class="spinner"></div>Running evaluation...</div>
+  <div id="evaluation-content" style="display:none;">
+
+    <div class="eval-grid" id="eval-summary"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-top:1.5rem;" id="eval-details"></div>
+
+  </div>
+</div>
+
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const ALL_TITLES = {{ all_titles | tojson }};
+const TABS = ['content','collab','hybrid','browse','trending','analysis','evaluation'];
+let trendingData = null;
+let chartsBuilt  = false;
+let evalBuilt    = false;
+
+function switchTab(tab) {
+  TABS.forEach(t => {
+    document.getElementById('panel-'+t).classList.remove('active');
+    document.querySelectorAll('.nav-tab')[TABS.indexOf(t)].classList.remove('active');
+  });
+  document.getElementById('panel-'+tab).classList.add('active');
+  document.querySelectorAll('.nav-tab')[TABS.indexOf(tab)].classList.add('active');
+  if (tab==='trending' && !trendingData) loadTrending();
+  if (tab==='analysis' && !chartsBuilt) loadAnalysis();
+  if (tab==='evaluation' && !evalBuilt) loadEvaluation();
+  if (tab==='collab' && !document.getElementById('results-collab').innerHTML) getCollabRecs();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+function showLoader(id) {
+  const l = document.getElementById('loader-'+id);
+  if(l) l.classList.add('show');
+  const r = document.getElementById('results-'+id);
+  if(r) r.innerHTML='';
+  const e = document.getElementById('empty-'+id);
+  if(e) e.classList.remove('show');
+}
+function hideLoader(id) {
+  const l = document.getElementById('loader-'+id);
+  if(l) l.classList.remove('show');
+}
+
+function autocomplete(inputEl, listId, hiddenId) {
+  const q = inputEl.value.toLowerCase();
+  const list = document.getElementById(listId);
+  if (q.length < 2) { list.classList.remove('show'); return; }
+  const matches = ALL_TITLES.filter(t => t.toLowerCase().includes(q)).slice(0, 8);
+  if (!matches.length) { list.classList.remove('show'); return; }
+  list.innerHTML = matches.map(t =>
+    `<div class="ac-item" onclick="selectMovie('${t.replace(/'/g,"\\'")}','${inputEl.id}','${listId}','${hiddenId}')">${t}</div>`
+  ).join('');
+  list.classList.add('show');
+}
+function selectMovie(title, inputId, listId, hiddenId) {
+  document.getElementById(inputId).value = title;
+  document.getElementById(hiddenId).value = title;
+  document.getElementById(listId).classList.remove('show');
+}
+document.addEventListener('click', e => {
+  document.querySelectorAll('.autocomplete-list').forEach(l => {
+    if (!l.contains(e.target)) l.classList.remove('show');
+  });
+});
+
+function renderCards(results, containerId, type) {
+  hideLoader(containerId);
+  if (!results || !results.length) {
+    const e = document.getElementById('empty-'+containerId);
+    if(e) e.classList.add('show');
+    return;
+  }
+  const header = `<div class="results-header"><h3>Recommendations</h3><span class="results-count">${results.length} movies</span></div>`;
+  const cards = results.map(m => {
+    const badges = (m.badges||[]).map(b => `<span class="badge">${b.emoji} ${b.name}</span>`).join('');
+    let pill = '';
+    if (type==='content') pill = `<span class="score-pill score-sim">🎯 ${m.similarity}% match</span>`;
+    else if (type==='collab') pill = `<span class="score-pill score-cf">📈 ${m.predicted_score}</span>`;
+    else if (type==='hybrid') pill = `<span class="score-pill score-hyb">🔀 ${(m.hybrid_score*100).toFixed(0)}%</span>`;
+    else if (type==='trending') pill = `<span class="score-pill score-pop">🔥 ${m.popularity}</span>`;
+    return `<div class="movie-card">
+      <div class="card-top"><div class="card-title">${m.title}</div><div class="card-year">${m.year}</div></div>
+      <div class="card-badges">${badges}</div>
+      <div class="card-bottom">
+        <div class="imdb-rating"><span class="imdb-star">★</span><span class="imdb-val">${m.rating}</span></div>
+        ${pill}
+      </div>
+    </div>`;
+  }).join('');
+  const container = document.getElementById('results-'+containerId);
+  if(container) container.innerHTML = header + `<div class="cards-grid">${cards}</div>`;
+}
+
+async function getContentRecs() {
+  const title = document.getElementById('cb-val').value || document.getElementById('cb-input').value;
+  if (!title) { showToast('⚠️ Please search for a movie first!'); return; }
+  showLoader('content');
+  const data = await fetch('/api/content',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})}).then(r=>r.json());
+  renderCards(data.results,'content','content');
+}
+async function getCollabRecs() {
+  const user = document.getElementById('cf-user').value;
+  showLoader('collab');
+  const data = await fetch('/api/collab',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user})}).then(r=>r.json());
+  renderCards(data.results,'collab','collab');
+}
+async function getHybridRecs() {
+  const user  = document.getElementById('hyb-user').value;
+  const title = document.getElementById('hyb-val').value || document.getElementById('hyb-input').value;
+  if (!title) { showToast('⚠️ Please search for a movie too!'); return; }
+  showLoader('hybrid');
+  const data = await fetch('/api/hybrid',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user,title})}).then(r=>r.json());
+  renderCards(data.results,'hybrid','hybrid');
+}
+function quickRecommend(title) {
+  document.getElementById('cb-input').value = title;
+  document.getElementById('cb-val').value = title;
+  switchTab('content');
+  getContentRecs();
+  showToast(`🎬 Finding recommendations for "${title}"...`);
+}
+function filterMovies() {
+  const q = document.getElementById('browse-search').value.toLowerCase();
+  const g = document.getElementById('browse-genre').value;
+  document.querySelectorAll('.mini-card').forEach(card => {
+    const t = card.dataset.title.toLowerCase();
+    card.style.display = (!q||t.includes(q)) && (!g||card.dataset.genres.includes(g)) ? '' : 'none';
+  });
+}
+
+// ── TRENDING ──
+async function loadTrending() {
+  showLoader('trending');
+  trendingData = await fetch('/api/trending').then(r=>r.json());
+  hideLoader('trending');
+  showTrend('popular');
+}
+function showTrend(type) {
+  document.querySelectorAll('.trend-tab').forEach((t,i)=>{
+    t.classList.toggle('active', ['popular','top_rated','recent'][i]===type);
+  });
+  if (!trendingData) return;
+  renderCards(trendingData[type], 'trending', 'trending');
+}
+
+// ── ANALYSIS ──
+async function loadAnalysis() {
+  document.getElementById('loader-analysis').classList.add('show');
+  const d = await fetch('/api/analysis').then(r=>r.json());
+  document.getElementById('loader-analysis').classList.remove('show');
+  document.getElementById('analysis-content').style.display = 'block';
+  chartsBuilt = true;
+
+  const COLORS = ['#E50914','#F5C518','#00B4D8','#06D6A0','#8338EC','#FFB703','#FB5607','#3A86FF','#FF006E','#FFBE0B','#8338EC','#06D6A0'];
+  const opts = { responsive:true, maintainAspectRatio:false,
+    plugins:{legend:{labels:{color:'#888',font:{family:'DM Sans'}}}},
+    scales:{x:{ticks:{color:'#888'},grid:{color:'#222'}},y:{ticks:{color:'#888'},grid:{color:'#222'}}} };
+
+  // Rating dist
+  new Chart(document.getElementById('chart-rating'), {
+    type:'bar',
+    data:{labels:d.rating_dist.labels,
+          datasets:[{label:'Movies',data:d.rating_dist.values,backgroundColor:COLORS,borderRadius:6}]},
+    options:{...opts,plugins:{...opts.plugins,legend:{display:false}}}
+  });
+
+  // Genre counts
+  new Chart(document.getElementById('chart-genre'), {
+    type:'doughnut',
+    data:{labels:d.genre_counts.labels,
+          datasets:[{data:d.genre_counts.values,backgroundColor:COLORS,borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,
+             plugins:{legend:{labels:{color:'#888',font:{family:'DM Sans'},boxWidth:12}}}}
+  });
+
+  // Year
+  new Chart(document.getElementById('chart-year'), {
+    type:'line',
+    data:{labels:d.year_data.labels,
+          datasets:[{label:'Movies Released',data:d.year_data.values,
+                     borderColor:'#E50914',backgroundColor:'rgba(229,9,20,0.1)',
+                     fill:true,tension:0.4,pointRadius:2}]},
+    options:{...opts,plugins:{...opts.plugins,legend:{display:false}}}
+  });
+
+  // Genre avg rating
+  new Chart(document.getElementById('chart-genre-rating'), {
+    type:'bar',
+    data:{labels:d.genre_avg.labels,
+          datasets:[{label:'Avg Rating',data:d.genre_avg.values,
+                     backgroundColor:COLORS,borderRadius:6}]},
+    options:{...opts,indexAxis:'y',plugins:{...opts.plugins,legend:{display:false}}}
+  });
+}
+
+// ── EVALUATION ──
+async function loadEvaluation() {
+  document.getElementById('loader-evaluation').classList.add('show');
+  const d = await fetch('/api/evaluation').then(r=>r.json());
+  document.getElementById('loader-evaluation').classList.remove('show');
+  document.getElementById('evaluation-content').style.display = 'block';
+  evalBuilt = true;
+
+  const ds = d.dataset_info;
+  const cb = d.content_based;
+  const cf = d.collaborative;
+
+  // Summary cards
+  document.getElementById('eval-summary').innerHTML = `
+    <div class="eval-card"><div class="eval-val" style="color:var(--red)">${(cb.avg_precision*100).toFixed(0)}%</div><div class="eval-label">Content-Based Precision@5</div></div>
+    <div class="eval-card"><div class="eval-val" style="color:var(--green)">${(cf.avg_coverage*100).toFixed(0)}%</div><div class="eval-label">Collaborative Coverage</div></div>
+    <div class="eval-card"><div class="eval-val" style="color:var(--blue)">${cf.avg_user_similarity}</div><div class="eval-label">Avg User Similarity</div></div>
+    <div class="eval-card"><div class="eval-val" style="color:var(--gold)">${(ds.sparsity*100).toFixed(1)}%</div><div class="eval-label">Matrix Sparsity</div></div>
+    <div class="eval-card"><div class="eval-val" style="color:var(--purple)">${ds.total_ratings.toLocaleString()}</div><div class="eval-label">Total Ratings</div></div>
+    <div class="eval-card"><div class="eval-val" style="color:var(--text)">${ds.total_movies.toLocaleString()}</div><div class="eval-label">Total Movies</div></div>
+  `;
+
+  // Content precision table
+  const rows = cb.scores.map(s => `
+    <tr>
+      <td><strong>${s.movie}</strong></td>
+      <td>${s.hits}/5</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="color:${s.precision>=0.6?'var(--green)':'var(--gold)'};font-weight:600">${(s.precision*100).toFixed(0)}%</span>
+          <div class="progress-bar" style="flex:1"><div class="progress-fill" style="width:${s.precision*100}%"></div></div>
+        </div>
+      </td>
+    </tr>`).join('');
+
+  // Collab table
+  const cfRows = cf.scores.map(s => `
+    <tr>
+      <td><strong>${s.user}</strong></td>
+      <td>${s.num_recs} / 5</td>
+      <td style="color:var(--green);font-weight:600">${s.avg_score}</td>
+    </tr>`).join('');
+
+  document.getElementById('eval-details').innerHTML = `
+    <div>
+      <div class="section-title">📽 Content-Based: Precision@5</div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;">
+        <table class="precision-table">
+          <thead><tr><th>Test Movie</th><th>Hits</th><th>Precision</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin-top:0.75rem;">Precision@5 = How many of top 5 recommendations are genuinely relevant</p>
+    </div>
+    <div>
+      <div class="section-title">👥 Collaborative: Coverage & Scores</div>
+      <div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;">
+        <table class="precision-table">
+          <thead><tr><th>User</th><th>Recs Found</th><th>Avg Score</th></tr></thead>
+          <tbody>${cfRows}</tbody>
+        </table>
+      </div>
+      <p style="font-size:0.78rem;color:var(--muted);margin-top:0.75rem;">Coverage = % of users who got ≥1 recommendation · Matrix Sparsity = ${(ds.sparsity*100).toFixed(1)}%</p>
+    </div>`;
+
+  // Animate progress bars
+  setTimeout(() => {
+    document.querySelectorAll('.progress-fill').forEach(el => {
+      const w = el.style.width; el.style.width='0';
+      setTimeout(()=>el.style.width=w, 100);
+    });
+  }, 200);
+}
+</script>
+</body>
+</html>
